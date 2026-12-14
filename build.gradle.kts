@@ -19,8 +19,7 @@ dependencies {
     // Repo
     implementation("com.github.Whiskers-Apps:mordomo-core:1.0.1")
 
-// Local
-//    implementation("org.whiskersapps:mordomo-core:1.0.1")
+    implementation("com.github.Whiskers-Apps:sniffer-kt:1.1.0")
 }
 
 kotlin {

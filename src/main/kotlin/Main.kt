@@ -1,180 +1,86 @@
-import lib.CheckInput
-import lib.CopyImage
-import lib.CopyText
-import lib.Entry
-import lib.Form
-import lib.FormResults
-import lib.GetEntries
-import lib.NumberInput
-import lib.OpenUrl
-import lib.PathInput
-import lib.Plugin
-import lib.PluginHandler
-import lib.RunAction
-import lib.SelectInput
-import lib.SelectOption
-import lib.ShowEntries
-import lib.TextInput
-import lib.getCheckResult
-import lib.getJarPath
-import lib.getNumberResult
-import lib.getPathResult
-import lib.getSelectResult
-import lib.getTextResult
+import com.whiskersapps.lib.Sniffer
+import lib.*
 import java.io.File
 
-suspend fun main() {
-    val pluginHandler = PluginHandler("your-plugin-id")
-    val iconsDir = File(getJarPath(), "icons")
-    val bulbasaurIcon = File(iconsDir, "bulbasaur.png").absolutePath
-    val shinyBulbasaurIcon = File(iconsDir, "bulbasaur-shiny.png").absolutePath
+enum class SkinTone(val value: String) {
+    Default("default"),
+    Light("light"),
+    MediumLight("medium_light"),
+    Medium("medium"),
+    MediumDark("medium_dark"),
+    Dark("dark"),
+}
 
-    pluginHandler.listen { message, pluginSettings, darkMode ->
+data class Emoji(
+    val emoji: String,
+    val skinTone: SkinTone,
+    val name: String,
+    val tags: String
+)
+
+suspend fun main() {
+    val pluginHandler = PluginHandler("emojis")
+    val emojisCsvPath = File(getJarPath(), "emojis.csv")
+    val historyPath = File(System.getenv("XDG_CONFIG_HOME") ?: "${System.getProperty("user.home")}/.config/", "mordomo_emojis_history.json")
+
+    val emojis = emojisCsvPath.readLines().drop(1).map { line ->
+        val sections = line.split(",")
+        val emoji = sections[0]
+        var name = sections[1]
+        val tags = sections[2]
+
+        val skinTone = if(name.endsWith(" light skin tone"))
+            SkinTone.Light
+        else if(name.endsWith("medium-light skin tone"))
+            SkinTone.MediumLight
+        else if(name.endsWith("medium skin tone"))
+            SkinTone.Medium
+        else if(name.endsWith("medium-dark skin tone"))
+            SkinTone.MediumDark
+        else if(name.endsWith(" dark skin tone"))
+            SkinTone.Dark
+        else
+            SkinTone.Default
+
+        name = name.replace(" light skin tone", "")
+            .replace("medium-light skin tone", "")
+            .replace("medium skin tone", "")
+            .replace("medium-dark skin tone", "")
+            .replace(" dark skin tone", "")
+            .replace(Regex("(^|\\s)\\p{L}")) { it.value.uppercase() } // Uppercase Name
+
+
+        Emoji(emoji, skinTone,  name, tags)
+    }
+
+    val sniffer = Sniffer()
+
+    pluginHandler.listen { message, pluginSettings, _ ->
         when (message) {
             is GetEntries -> {
                 val searchText = message.searchText
+                val skinTone = pluginSettings["skin_color"]
 
-                val entries = listOf(
-                    Entry(
-                        image = if (darkMode) shinyBulbasaurIcon else bulbasaurIcon,
-                        title = "Image",
-                        description = "This shows a bulbasaur and a shiny version if it's a dark theme"
-                    ),
-                    Entry(
-                        title = "Test Copy Text",
-                        action = CopyText("lorem ipsum")
-                    ),
-                    Entry(
-                        title = "Test Copy Image",
-                        action = CopyImage("/home/lighttigerxiv/Pictures/profile/tiger.jpg")
-                    ),
-                    Entry(
-                        title = "Test Open Url",
-                        action = OpenUrl(
-                            "https://noai.duckduckgo.com/&q=lorem ipsum"
+                if(searchText.isBlank()){
+                    pluginHandler.sendEntries(emptyList())
+                    return@listen
+                }
+
+                val entries = emojis
+                    .filter { emoji -> emoji.skinTone.value == skinTone }
+                    .filter { emoji ->
+                        sniffer.matches(emoji.name, searchText) || sniffer.matches(emoji.tags, searchText)
+                    }.map { emoji ->
+                        Entry(
+                            title = "${emoji.emoji} ${emoji.name}",
+                            action = CopyText(textCopy = emoji.emoji)
                         )
-                    ),
-                    Entry(
-                        title = "Test Show Entries",
-                        action = ShowEntries(
-                            listOf(
-                                Entry(title = "1", action = CopyText("1")),
-                                Entry(title = "2", action = CopyText("2")),
-                                Entry(title = "3", action = CopyText("3")),
-                            )
-                        )
-                    ),
-                    Entry(
-                        title = "Custom Plugin Action",
-                        action = Plugin(
-                            pluginId = "your-plugin-id",
-                            action = "send-notification",
-                        )
-                    ),
-                    Entry(
-                        title = "Show Plugin Settings",
-                        action = Plugin(
-                            pluginId = "your-plugin-id",
-                            action = "show-settings",
-                        )
-                    ),
-                    Entry(
-                        title = "Fill a form",
-                        action = Form(
-                            pluginId = "your-plugin-id",
-                            title = "Fill This Random Form",
-                            buttonText = "Fill",
-                            inputs = listOf(
-                                TextInput(
-                                    id = "name",
-                                    title = "Name",
-                                    description = "Input your name here",
-                                    value = "",
-                                ),
-                                NumberInput(
-                                    id = "age",
-                                    title = "Age",
-                                    description = "Input your age here",
-                                    value = 18,
-                                ),
-                                CheckInput(
-                                    id = "like_cats",
-                                    title = "Like cats",
-                                    description = "Check this if you like cats",
-                                    value = true
-                                ),
-                                SelectInput(
-                                    id = "fav_pokemon",
-                                    title = "Fav Pokemon",
-                                    description = "Select a pokemon",
-                                    value = "oshawott",
-                                    options = listOf(
-                                        SelectOption(id = "oshawott", "Oshawott"),
-                                        SelectOption(id = "tepig", "Tepig"),
-                                        SelectOption(id = "snivy", "Snivy"),
-                                    ),
-                                ),
-                                PathInput(
-                                    id = "image",
-                                    title = "Image",
-                                    description = "Select a random image",
-                                    fileExtensions = listOf("png", "jpg", "jpeg", "svg"),
-                                ),
-                                PathInput(
-                                    id = "folder",
-                                    title = "Folder",
-                                    description = "Select a random folder",
-                                    value = File(System.getProperty("user.home")).absolutePath,
-                                    selectFolder = true
-                                )
-                            )
-                        )
-                    ),
-                    Entry(
-                        title = "Dangerous action",
-                        description = "Press this to show a confirmation box",
-                        action = CopyText("booo!!!", confirm = true)
-                    ),
-                    Entry(title = "You got this on text. $searchText")
-                )
+                    }
 
                 pluginHandler.sendEntries(entries)
             }
 
-            is RunAction -> {
-                when (message.actionId) {
-                    "send-notification" -> {
-                        ProcessBuilder("notify-send", "Good Day", "Have a good day :D").start()
-                    }
-
-                    "show-settings" -> {
-                        val username = pluginSettings["username"]
-                        val age = pluginSettings["age"]
-                        val eula = pluginSettings["eula"]
-                        val starter = pluginSettings["starter"]
-
-                        ProcessBuilder(
-                            "notify-send",
-                            "Username: $username\nAge: $age\nEula: $eula\nStarter: $starter"
-                        ).start()
-                    }
-                }
-            }
-
-            is FormResults -> {
-                val name = message.results.getTextResult("name")!!.value
-                val age = message.results.getNumberResult("age")!!.value
-                val likesCats = message.results.getCheckResult("like_cats")!!.value
-                val favPokemon = message.results.getSelectResult("fav_pokemon")!!.value
-                val imagePath = message.results.getPathResult("image")!!.value
-                val folderPath = message.results.getPathResult("folder")!!.value
-
-                ProcessBuilder(
-                    "notify-send",
-                    "Results",
-                    "Name: $name\nAge: $age\nLikes Cats: $likesCats\nFavourite Pokemon: $favPokemon\nImage Path: $imagePath\nFolder Path: $folderPath"
-                ).start()
-            }
+            else -> {}
         }
     }
 }

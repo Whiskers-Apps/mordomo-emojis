@@ -1,47 +1,38 @@
 {
-  "id": "your-plugin-id",
-  "name": "Plugin Name",
-  "description": "Some plugin description",
+  "id": "emojis",
+  "name": "Emojis",
+  "description": "Quickly copy emojis to the clipboard",
   "settings": [
     {
-      "type": "text",
-      "id": "username",
-      "title": "Username",
-      "description": "Type your username",
-      "value": "XXlorem_ipsumXX"
-    },
-    {
-      "type": "number",
-      "id": "age",
-      "title": "Age",
-      "description": "Type your age",
-      "value": 25
-    },
-    {
-      "type": "check",
-      "id": "eula",
-      "title": "EULA",
-      "description": "Check to accept terms of agreement",
-      "value": true
-    },
-    {
       "type": "select",
-      "id": "starter",
-      "title": "Starter",
-      "description": "Select your starter pokemon",
-      "defaultOptionId": "oshawott",
+      "id": "skin_color",
+      "title": "Skin Color",
+      "description": "Select your desired skin color",
+      "defaultOptionId": "default",
       "options": [
         {
-          "id": "oshawott",
-          "text": "Oshaaaaaaaaa"
+          "id": "default",
+          "text": "🤌 Default"
         },
         {
-          "id": "tepig",
-          "text": "Tepig"
+          "id": "light",
+          "text": "🤌🏻 Light"
         },
         {
-          "id": "snivy",
-          "text": "Snivy"
+          "id": "medium_light",
+          "text": "👌🏼 Medium Light"
+        },
+        {
+          "id": "medium",
+          "text": "👌🏽 Medium"
+        },
+        {
+          "id": "medium_dark",
+          "text": "👌🏾 Medium Dark"
+        },
+        {
+          "id": "dark",
+          "text": "👌🏿 Dark"
         }
       ]
     }
